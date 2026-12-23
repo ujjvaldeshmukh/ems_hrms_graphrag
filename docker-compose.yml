@@ -1,0 +1,128 @@
+services:
+  # ==========================================
+  # 0. SHARED DATABASES (PostgreSQL & Neo4j)
+  # ==========================================
+  postgres-db:
+    image: postgres:16-alpine
+    container_name: hrms-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./shared-infrastructure/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - hrms-network
+
+  neo4j-db:
+    image: neo4j:5.24-community
+    container_name: hrms-neo4j
+    environment:
+      NEO4J_AUTH: ${NEO4J_USER}/${NEO4J_PASSWORD}
+      NEO4J_PLUGINS: '["apoc"]'
+    ports:
+      - "7474:7474" # Neo4j Browser UI
+      - "7687:7687" # Bolt Protocol
+    volumes:
+      - neo4j_data:/data
+      - ./shared-infrastructure/neo4j:/var/lib/neo4j/import
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u ${NEO4J_USER} -p ${NEO4J_PASSWORD} 'RETURN 1' || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+    networks:
+      - hrms-network
+
+  # ==========================================
+  # 5. CUSTOM MCP SERVER (FastMCP Tools)
+  # ==========================================
+  custom-mcp-server:
+    build: ./5-custom-mcp-server
+    container_name: hrms-mcp-server
+    env_file: .env
+    ports:
+      - "8003:8003"
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+      neo4j-db:
+        condition: service_healthy
+    networks:
+      - hrms-network
+
+  # ==========================================
+  # 4. AI AGENT & GRAPH RAG SERVICE
+  # ==========================================
+  ai-agent-service:
+    build: ./4-ai-agent-service
+    container_name: hrms-ai-agent
+    env_file: .env
+    ports:
+      - "8002:8002"
+    depends_on:
+      - custom-mcp-server
+      - neo4j-db
+    networks:
+      - hrms-network
+
+  # ==========================================
+  # 3. HR CORE SERVICE (Traditional CRUD + Sync)
+  # ==========================================
+  hr-core-service:
+    build: ./3-hr-core-service
+    container_name: hrms-core-service
+    env_file: .env
+    ports:
+      - "8001:8001"
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+      neo4j-db:
+        condition: service_healthy
+    networks:
+      - hrms-network
+
+  # ==========================================
+  # 2. API GATEWAY (Entry Point & Auth)
+  # ==========================================
+  api-gateway:
+    build: ./2-api-gateway
+    container_name: hrms-api-gateway
+    env_file: .env
+    ports:
+      - "8000:8000"
+    depends_on:
+      - hr-core-service
+      - ai-agent-service
+    networks:
+      - hrms-network
+
+  # ==========================================
+  # 1. FRONTEND ANGULAR APP
+  # ==========================================
+  frontend-angular:
+    build: ./1-frontend-angular
+    container_name: hrms-angular-ui
+    ports:
+      - "4200:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - hrms-network
+
+volumes:
+  postgres_data:
+  neo4j_data:
+
+networks:
+  hrms-network:
+    driver: bridge

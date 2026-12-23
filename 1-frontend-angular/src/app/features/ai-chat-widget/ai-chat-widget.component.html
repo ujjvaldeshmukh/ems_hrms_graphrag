@@ -1,0 +1,65 @@
+<div class="copilot-wrapper">
+  <!-- Floating Toggle Button -->
+  <button class="copilot-fab" (click)="toggleChat()">
+    @if (!isOpen()) {
+      <span>🤖 HR Graph Copilot</span>
+    } @else {
+      <span>✖ Close Copilot</span>
+    }
+  </button>
+
+  <!-- Chat Window -->
+  @if (isOpen()) {
+    <div class="chat-window">
+      <div class="chat-header">
+        <div>
+          <h4>HR Talent Graph AI</h4>
+          <small>Powered by Neo4j + Custom MCP</small>
+        </div>
+      </div>
+
+      <!-- Quick Sample Prompts -->
+      <div class="quick-prompts">
+        <button (click)="sendSamplePrompt('Find available FastAPI developers')">
+          🔍 Free FastAPI Devs
+        </button>
+        <button (click)="sendSamplePrompt('Who reports to Amit Patel?')">
+          🌳 Org Hierarchy
+        </button>
+        <button (click)="sendSamplePrompt('Assign EMP001 to Project Alpha')">
+          ⚡ Assign Project
+        </button>
+      </div>
+
+      <!-- Messages List -->
+      <div class="chat-messages">
+        @for (msg of messages(); track $index) {
+          <div class="message-bubble" [class.user-msg]="msg.sender === 'user'" [class.ai-msg]="msg.sender === 'ai'">
+            <p>{{ msg.text }}</p>
+          </div>
+        }
+
+        @if (isLoading()) {
+          <div class="message-bubble ai-msg loading">
+            <span>Querying Neo4j Graph & MCP Tools...</span>
+          </div>
+        }
+      </div>
+
+      <!-- Input Box -->
+      <div class="chat-input-area">
+        <input
+          type="text"
+          [ngModel]="userInput()"
+          (ngModelChange)="userInput.set($event)"
+          (keyup.enter)="sendMessage()"
+          placeholder="Ask HR AI Agent..."
+          [disabled]="isLoading()"
+        />
+        <button (click)="sendMessage()" [disabled]="isLoading() || !userInput().trim()">
+          Send
+        </button>
+      </div>
+    </div>
+  }
+</div>
