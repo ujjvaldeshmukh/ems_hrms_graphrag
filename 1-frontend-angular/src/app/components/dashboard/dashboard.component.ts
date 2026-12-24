@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ApiService } from '../../services/api.service';
 
@@ -61,21 +61,40 @@ export class DashboardComponent implements OnInit {
   projectCount = 0;
   leaveCount = 0;
 
-  constructor(private apiService: ApiService) {}
+  constructor(
+    private apiService: ApiService,
+    private cdr: ChangeDetectorRef
+  ) {}
 
   ngOnInit(): void {
     this.apiService.getEmployees().subscribe({
-      next: (data) => { if (Array.isArray(data)) this.employeeCount = data.length; },
-      error: () => {}
+      next: (data) => {
+        if (Array.isArray(data)) {
+          this.employeeCount = data.length;
+          this.cdr.detectChanges();
+        }
+      },
+      error: (err) => console.error('Employees error:', err)
     });
+
     this.apiService.getProjects().subscribe({
-      next: (data) => { if (Array.isArray(data)) this.projectCount = data.length; },
-      error: () => {}
+      next: (data) => {
+        if (Array.isArray(data)) {
+          this.projectCount = data.length;
+          this.cdr.detectChanges();
+        }
+      },
+      error: (err) => console.error('Projects error:', err)
     });
+
     this.apiService.getLeaves().subscribe({
-      next: (data) => { if (Array.isArray(data)) this.leaveCount = data.length; },
-      error: () => {}
+      next: (data) => {
+        if (Array.isArray(data)) {
+          this.leaveCount = data.length;
+          this.cdr.detectChanges();
+        }
+      },
+      error: (err) => console.error('Leaves error:', err)
     });
   }
 }
-

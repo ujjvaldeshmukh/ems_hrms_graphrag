@@ -5,16 +5,17 @@ from app.routes import ai_proxy, hr_proxy
 
 app = FastAPI(title="HRMS Enterprise API Gateway", version="1.0.0")
 
-# Allow Angular Frontend (Port 4200)
+# 1. AuthMiddleware ko pehle add karein (taaki yeh CORS ke baad chale)
+app.add_middleware(AuthMiddleware)
+
+# 2. CORSMiddleware ko sabse aakhir mein add karein (taaki preflight request pehle pass ho)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:4200", "*"],
+    allow_origins=["http://localhost:4200"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-app.add_middleware(AuthMiddleware)
 
 app.include_router(ai_proxy.router)
 app.include_router(hr_proxy.router)
