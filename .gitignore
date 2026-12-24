@@ -3,3 +3,11 @@ node_modules/
 __pycache__/
 .angular/
 dist/
+.env
+.env.example
+backup.sql
+node_modules/
+__pycache__/
+*.pyc
+.angular/
+dist/

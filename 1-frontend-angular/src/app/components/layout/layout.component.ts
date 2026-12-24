@@ -44,7 +44,8 @@ export class LayoutComponent {
 
   logout(): void {
     this.authService.logout();
+    localStorage.removeItem('hrms_logged_in');
+    localStorage.clear();
     this.router.navigate(['/login']);
   }
 }
-

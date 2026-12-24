@@ -1,11 +1,20 @@
 import uvicorn
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 from app.tools.graph_tools import search_talent_graph_logic
 from app.tools.hr_sql_tools import check_leave_balance_logic
 from app.tools.action_tools import assign_employee_to_project_logic
 
+# Docker container hostname (custom-mcp-server) ko allow karne ke liye security settings:
+security_settings = TransportSecuritySettings(
+    enable_dns_rebinding_protection=False
+)
+
 # Initialize Custom FastMCP Server
-mcp = FastMCP("HRMS-Talent-Graph-MCP-Server")
+mcp = FastMCP(
+    "HRMS-Talent-Graph-MCP-Server",
+    transport_security=security_settings
+)
 
 @mcp.tool()
 async def search_talent_graph(skill_name: str, only_available: bool = True) -> str:
@@ -31,6 +40,5 @@ async def assign_employee_to_project(emp_code: str, project_name: str, assigned_
     return await assign_employee_to_project_logic(emp_code, project_name, assigned_role)
 
 if __name__ == "__main__":
-    # Expose MCP Server over SSE (Server-Sent Events) on Port 8003
     app = mcp.sse_app()
     uvicorn.run(app, host="0.0.0.0", port=8003)

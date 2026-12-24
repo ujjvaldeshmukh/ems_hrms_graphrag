@@ -30,8 +30,42 @@ async def create_employee(emp: EmployeeCreate):
             emp.status.upper(),
             emp.leave_balance
         )
-        # Automatically sync new employee & skills to Neo4j Graph
         await neo4j_sync.sync_employee_node(new_emp)
         return {"message": "Employee created in PostgreSQL and synced to Neo4j Graph", "data": new_emp}
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Failed to create employee: {str(e)}")
+
+@router.put("/{emp_id}")
+async def update_employee(emp_id: int, emp: EmployeeCreate):
+    query = """
+    UPDATE employees
+    SET emp_code=$1, full_name=$2, email=$3, role=$4, department=$5,
+        experience_years=$6, skills=$7, status=$8, leave_balance=$9
+    WHERE id=$10
+    RETURNING *
+    """
+    updated = await pg_db.fetch_one(
+        query,
+        emp.emp_code.upper(),
+        emp.full_name,
+        emp.email,
+        emp.role,
+        emp.department,
+        emp.experience_years,
+        emp.skills,
+        emp.status.upper(),
+        emp.leave_balance,
+        emp_id
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    await neo4j_sync.sync_employee_node(updated)
+    return {"message": "Employee updated", "data": updated}
+
+@router.delete("/{emp_id}")
+async def delete_employee(emp_id: int):
+    existing = await pg_db.fetch_one("SELECT id FROM employees WHERE id=$1", emp_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    await pg_db.execute("DELETE FROM employees WHERE id=$1", emp_id)
+    return {"message": "Employee deleted successfully"}

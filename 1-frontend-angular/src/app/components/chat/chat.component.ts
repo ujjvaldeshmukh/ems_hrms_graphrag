@@ -1,7 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ApiService } from '../../services/api.service';
+import { HttpClient } from '@angular/common/http';
 
 @Component({
   selector: 'app-chat',
@@ -25,7 +25,7 @@ import { ApiService } from '../../services/api.service';
             </div>
             <div [style.background]="msg.sender === 'You' ? '#3b82f6' : 'white'"
                  [style.color]="msg.sender === 'You' ? 'white' : '#1e293b'"
-                 style="padding: 12px 16px; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); font-size: 14px; line-height: 1.5; border: 1px solid #e2e8f0;">
+                 style="padding: 12px 16px; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); font-size: 14px; line-height: 1.5; border: 1px solid #e2e8f0; white-space: pre-wrap;">
               {{ msg.text }}
             </div>
           </div>
@@ -60,7 +60,7 @@ export class ChatComponent {
     }
   ];
 
-  constructor(private apiService: ApiService) {}
+  constructor(private http: HttpClient, private cdr: ChangeDetectorRef) {}
 
   sendQuery(): void {
     if (!this.currentQuery.trim() || this.isLoading) return;
@@ -70,19 +70,29 @@ export class ChatComponent {
     this.messages.push({ sender: 'You', text: q, timestamp: timeNow });
     this.currentQuery = '';
     this.isLoading = true;
+    this.cdr.detectChanges();
 
-    this.apiService.sendAiQuery(q).subscribe({
+    this.http.post<any>('http://localhost:8000/api/v1/ai/hr-agent', { query: q }).subscribe({
       next: (res: any) => {
-        const answer = res.response || res.answer || res.result || JSON.stringify(res);
-        this.messages.push({ sender: 'AI', text: answer, timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+        const answer = res.reply || res.response || res.answer || res.result || JSON.stringify(res);
+        this.messages.push({
+          sender: 'AI',
+          text: answer,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        });
         this.isLoading = false;
+        this.cdr.detectChanges();
       },
       error: (err) => {
         const errAnswer = err.error?.detail || 'Error connecting to AI Agent service or API Gateway.';
-        this.messages.push({ sender: 'AI', text: errAnswer, timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+        this.messages.push({
+          sender: 'AI',
+          text: errAnswer,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        });
         this.isLoading = false;
+        this.cdr.detectChanges();
       }
     });
   }
 }
-

@@ -1,7 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ApiService } from '../../services/api.service';
+import { HrApiService } from '../../core/services/hr-api.service';
 
 @Component({
   selector: 'app-leaves',
@@ -25,6 +25,7 @@ import { ApiService } from '../../services/api.service';
           <thead>
             <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; color: #475569;">
               <th style="padding: 14px 20px;">Employee</th>
+              <th style="padding: 14px 20px;">Dates</th>
               <th style="padding: 14px 20px;">Reason</th>
               <th style="padding: 14px 20px;">Status</th>
               <th style="padding: 14px 20px; text-align: right;">Actions</th>
@@ -32,31 +33,50 @@ import { ApiService } from '../../services/api.service';
           </thead>
           <tbody>
             <tr *ngFor="let leave of leaves" style="border-bottom: 1px solid #e2e8f0;">
-              <td style="padding: 14px 20px; font-weight: 500; color: #1e293b;">{{ leave.employee_name || leave.employee_id || 'Employee' }}</td>
-              <td style="padding: 14px 20px; color: #64748b;">{{ leave.reason || leave.type || 'Annual Leave' }}</td>
+              <td style="padding: 14px 20px; font-weight: 500; color: #1e293b;">{{ leave.full_name || leave.emp_code }} ({{ leave.emp_code }})</td>
+              <td style="padding: 14px 20px; color: #64748b;">{{ leave.start_date }} to {{ leave.end_date }}</td>
+              <td style="padding: 14px 20px; color: #64748b;">{{ leave.reason }}</td>
               <td style="padding: 14px 20px;">
-                <span style="background: #fef3c7; color: #92400e; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600;">{{ leave.status || 'Pending' }}</span>
+                <span style="background: #d1fae5; color: #065f46; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600;">{{ leave.status || 'APPROVED' }}</span>
               </td>
               <td style="padding: 14px 20px; text-align: right;">
-                <button (click)="approveLeave(leave.id)" style="background: #d1fae5; color: #065f46; border: none; padding: 6px 12px; border-radius: 4px; font-weight: 500; cursor: pointer; margin-right: 8px;">Approve</button>
+                <button *ngIf="leave.status !== 'APPROVED'" (click)="approveLeave(leave.id)" style="background: #d1fae5; color: #065f46; border: none; padding: 6px 12px; border-radius: 4px; font-weight: 500; cursor: pointer; margin-right: 8px;">Approve</button>
                 <button (click)="deleteLeave(leave.id)" style="background: #fee2e2; color: #dc2626; border: none; padding: 6px 12px; border-radius: 4px; font-weight: 500; cursor: pointer;">Delete</button>
               </td>
             </tr>
             <tr *ngIf="leaves.length === 0">
-              <td colspan="4" style="padding: 24px; text-align: center; color: #64748b;">No leave requests found or loading...</td>
+              <td colspan="5" style="padding: 24px; text-align: center; color: #64748b;">No leave requests found yet. Click "+ Request Leave" to add one.</td>
             </tr>
           </tbody>
         </table>
       </div>
 
       <!-- Request Leave Modal -->
-      <div *ngIf="showRequestModal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center;">
+      <div *ngIf="showRequestModal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center; z-index: 1000;">
         <div style="background: white; padding: 30px; border-radius: 8px; width: 450px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
           <h3 style="margin-top: 0; color: #1e293b; margin-bottom: 20px;">Submit Leave Request</h3>
           
-          <div style="margin-bottom: 24px;">
-            <label style="display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px;">Reason / Type</label>
-            <input type="text" [(ngModel)]="newLeave.reason" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;" />
+          <div style="margin-bottom: 14px;">
+            <label style="display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px;">Select Employee</label>
+            <select [(ngModel)]="newLeave.emp_code" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;">
+              <option *ngFor="let emp of employees" [value]="emp.emp_code">{{ emp.full_name }} ({{ emp.emp_code }}) — Balance: {{ emp.leave_balance }}d</option>
+            </select>
+          </div>
+
+          <div style="display: flex; gap: 12px; margin-bottom: 14px;">
+            <div style="flex: 1;">
+              <label style="display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px;">Start Date</label>
+              <input type="date" [(ngModel)]="newLeave.start_date" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;" />
+            </div>
+            <div style="flex: 1;">
+              <label style="display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px;">End Date</label>
+              <input type="date" [(ngModel)]="newLeave.end_date" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;" />
+            </div>
+          </div>
+
+          <div style="margin-bottom: 20px;">
+            <label style="display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px;">Reason</label>
+            <input type="text" [(ngModel)]="newLeave.reason" placeholder="Personal / Medical / Vacation" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;" />
           </div>
 
           <div style="display: flex; justify-content: flex-end; gap: 12px;">
@@ -70,40 +90,85 @@ import { ApiService } from '../../services/api.service';
 })
 export class LeavesComponent implements OnInit {
   leaves: any[] = [];
+  employees: any[] = [];
   showRequestModal = false;
-  newLeave = { reason: '' };
+  newLeave = {
+    emp_code: 'EMP001',
+    start_date: '2026-12-26',
+    end_date: '2026-12-28',
+    reason: ''
+  };
 
-  constructor(private apiService: ApiService) {}
+  constructor(private hrApi: HrApiService, private cdr: ChangeDetectorRef) {}
 
   ngOnInit(): void {
+    this.loadEmployees();
     this.loadLeaves();
   }
 
-  loadLeaves(): void {
-    this.apiService.getLeaves().subscribe({
+  loadEmployees(): void {
+    this.hrApi.getEmployees().subscribe({
       next: (data) => {
-        if (Array.isArray(data)) this.leaves = data;
+        this.employees = Array.isArray(data) ? data : [];
+        if (this.employees.length > 0) {
+          this.newLeave.emp_code = this.employees[0].emp_code;
+        }
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  loadLeaves(): void {
+    this.hrApi.getLeaves().subscribe({
+      next: (data) => {
+        this.leaves = Array.isArray(data) ? data : [];
+        this.cdr.detectChanges();
       },
-      error: () => {}
+      error: (err) => console.error('Error loading leaves:', err)
     });
   }
 
   openRequestModal(): void {
-    this.newLeave = { reason: '' };
+    this.newLeave = {
+      emp_code: this.employees.length > 0 ? this.employees[0].emp_code : 'EMP001',
+      start_date: '2026-12-26',
+      end_date: '2026-12-28',
+      reason: ''
+    };
     this.showRequestModal = true;
   }
 
   saveLeave(): void {
-    this.showRequestModal = false;
-    this.loadLeaves();
+    if (!this.newLeave.reason) {
+      alert('Please enter a reason for leave.');
+      return;
+    }
+
+    this.hrApi.createLeave(this.newLeave).subscribe({
+      next: () => {
+        this.showRequestModal = false;
+        this.loadLeaves();
+        this.loadEmployees();
+      },
+      error: (err) => {
+        console.error('Failed to submit leave:', err);
+        alert('Error submitting leave: ' + (err?.error?.detail || err.message));
+      }
+    });
   }
 
   approveLeave(id: any): void {
-    this.leaves = this.leaves.map(l => l.id === id ? { ...l, status: 'Approved' } : l);
+    this.hrApi.approveLeave(id).subscribe({
+      next: () => this.loadLeaves(),
+      error: (err) => alert('Approve failed: ' + (err?.error?.detail || err.message))
+    });
   }
 
   deleteLeave(id: any): void {
-    this.leaves = this.leaves.filter(l => l.id !== id);
+    if (!confirm('Delete this leave request?')) return;
+    this.hrApi.deleteLeave(id).subscribe({
+      next: () => this.loadLeaves(),
+      error: (err) => alert('Delete failed: ' + (err?.error?.detail || err.message))
+    });
   }
 }
-

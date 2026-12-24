@@ -36,3 +36,21 @@ async def apply_leave(leave: LeaveRequestCreate):
         days, emp["id"]
     )
     return {"message": f"Leave approved for {days} days."}
+
+@router.put("/{leave_id}/approve")
+async def approve_leave(leave_id: int):
+    updated = await pg_db.fetch_one(
+        "UPDATE leave_requests SET status='APPROVED' WHERE id=$1 RETURNING *",
+        leave_id
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Leave request not found")
+    return {"message": "Leave approved", "data": updated}
+
+@router.delete("/{leave_id}")
+async def delete_leave(leave_id: int):
+    existing = await pg_db.fetch_one("SELECT id FROM leave_requests WHERE id=$1", leave_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Leave request not found")
+    await pg_db.execute("DELETE FROM leave_requests WHERE id=$1", leave_id)
+    return {"message": "Leave request deleted"}

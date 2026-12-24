@@ -49,7 +49,10 @@ export class LoginComponent {
 
   onSubmit(): void {
     this.authService.login({ email: this.email, password: this.password }).subscribe({
-      next: () => this.router.navigate(['/dashboard']),
+      next: () => {
+        localStorage.setItem('hrms_logged_in', 'true');
+        this.router.navigate(['/dashboard']);
+      },
       error: (err) => {
         this.errorMessage = err.error?.detail || 'Login failed. Try Quick Demo Access.';
       }
@@ -58,6 +61,7 @@ export class LoginComponent {
 
   onDemoAccess(): void {
     this.authService.demoLogin();
+    localStorage.setItem('hrms_logged_in', 'true');
     this.router.navigate(['/dashboard']);
   }
 }
