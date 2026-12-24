@@ -1,13 +1,43 @@
+# Node
 node_modules/
-.env
-__pycache__/
+npm-debug.log*
+
+# Angular / Frontend
 .angular/
 dist/
-.env
-.env.example
-backup.sql
-node_modules/
+
+# Python
 __pycache__/
 *.pyc
-.angular/
-dist/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.tox/
+.venv
+env/
+venv/
+ENV/
+
+# Environment Variables
+.env
+.env.example
+
+# Databases & Backup
+*.sqlite3
+*.sqlite3-journal
+backup.sql
+
+# OS & IDEs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.project
+.pydevproject
+
+# Logs
+*.log
+
+# Docker
+.dockerignore
